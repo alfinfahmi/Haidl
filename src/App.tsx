@@ -3,7 +3,7 @@ import { hariStr, hitung, hukumPada, perkiraanBerikut } from './engine/hitung';
 import { HARI, WARNA_LABEL, type Catatan, type Hukum, type JenisCatatan, type Rentang, type Warna } from './engine/types';
 import { hutangPuasa, tanggalHijri, hijriAngka } from './hijri';
 import { PANDUAN, PENAFIAN } from './panduan';
-import { idBaru, useData } from './store';
+import { idBaru, TEMA, useData, type ModeTampilan } from './store';
 
 type Tab = 'beranda' | 'kalender' | 'riwayat' | 'panduan' | 'pengaturan';
 
@@ -25,12 +25,23 @@ const WARNA_DARAH: Record<Warna, string> = {
 
 const fmtTgl = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const fmtJam = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtTglPendek = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
 const fmtBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' });
 
-function keInputLokal(t: number) {
+const dua = (n: number) => String(n).padStart(2, '0');
+/** Tanggal & jam lokal perangkat (tanpa konversi UTC). */
+function keTanggal(t: number) {
   const d = new Date(t);
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
+  return `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
+}
+function keJam(t: number) {
+  const d = new Date(t);
+  return `${dua(d.getHours())}:${dua(d.getMinutes())}`;
+}
+function dariInput(tgl: string, jam: string) {
+  const [y, m, d] = tgl.split('-').map(Number);
+  const [h, mi] = jam.split(':').map(Number);
+  return new Date(y, m - 1, d, h || 0, mi || 0).getTime();
 }
 
 function awalHari(t: number) {
@@ -50,6 +61,16 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
+  const tema = data.tampilan?.tema ?? 'mawar';
+  const mode = data.tampilan?.mode ?? 'otomatis';
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.tema = tema;
+    el.dataset.mode = mode;
+    const gelap = mode === 'gelap' || (mode === 'otomatis' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(el).getPropertyValue(gelap ? '--latar' : '--utama').trim());
+  }, [tema, mode]);
+
   const hasil = useMemo(() => hitung(data.catatan, data.profil, sekarang), [data, sekarang]);
 
   const tambah = (c: Omit<Catatan, 'id'>) =>
@@ -59,10 +80,8 @@ export default function App() {
   return (
     <div className="app">
       <header className="atas">
-        <div>
-          <h1>Kalender Haidl</h1>
-          <p className="sub">{tanggalHijri(new Date(sekarang))}</p>
-        </div>
+        <h1>Kalender Haidl</h1>
+        <p className="sub">{fmtTglPendek.format(sekarang)} · {tanggalHijri(new Date(sekarang))}</p>
       </header>
       <main>
         {tab === 'beranda' && (
@@ -116,8 +135,9 @@ function Beranda({ hasil, sekarang, catatan, buka }: {
   return (
     <section>
       <div className={`status h-${hukum}`}>
+        <Cincin hukum={hukum} mulai={blok && hukum !== 'suci' ? blok.mulai : hasil.haidTerakhir?.akhir ?? null} sekarang={sekarang} />
         <p className="label">Hukum saat ini</p>
-        <h2>{HUKUM_LABEL[hukum]}{kini?.sementara ? ' (sementara)' : ''}</h2>
+        <h2>{HUKUM_LABEL[hukum]}{kini?.sementara ? <span className="lencana">sementara</span> : null}</h2>
         {blok && hukum !== 'suci' && (
           <p>Sejak {fmtJam.format(blok.mulai)} · {hariStr(Math.max(0, sekarang - blok.mulai)).replace(/ 0 jam$/, '')}</p>
         )}
@@ -127,10 +147,10 @@ function Beranda({ hasil, sekarang, catatan, buka }: {
         )}
       </div>
 
-      <div className="aksi">
-        <button className="utama" onClick={() => buka('darah')}>{berdarah ? 'Warna darah berubah' : 'Darah keluar'}</button>
-        <button disabled={!berdarah} onClick={() => buka('berhenti')}>Darah berhenti</button>
-        <button onClick={() => buka('melahirkan')}>Melahirkan / keguguran</button>
+      <div className="aksi-besar">
+        <button className="utama" onClick={() => buka('darah')}><span className="ik">💧</span>{berdarah ? 'Warna berubah' : 'Darah keluar'}</button>
+        <button disabled={!berdarah} onClick={() => buka('berhenti')}><span className="ik">✓</span>Darah berhenti</button>
+        <button onClick={() => buka('melahirkan')}><span className="ik">👶</span>Melahirkan</button>
       </div>
 
       <div className="kartu">
@@ -164,6 +184,26 @@ function Beranda({ hasil, sekarang, catatan, buka }: {
   );
 }
 
+const BATAS_HARI: Partial<Record<Hukum, number>> = { haid: 15, nifas: 60 };
+
+function Cincin({ hukum, mulai, sekarang }: { hukum: Hukum; mulai: number | null; sekarang: number }) {
+  if (mulai === null) return null;
+  const hari = Math.max(0, (sekarang - mulai) / HARI);
+  const batas = BATAS_HARI[hukum] ?? 30;
+  const r = 30;
+  const k = 2 * Math.PI * r;
+  const isi = Math.min(1, hari / batas);
+  return (
+    <div className="cincin" aria-label={`Hari ke-${Math.floor(hari) + 1}`}>
+      <svg viewBox="0 0 72 72">
+        <circle cx="36" cy="36" r={r} className="jalur" />
+        <circle cx="36" cy="36" r={r} className="isi" strokeDasharray={`${k * isi} ${k}`} transform="rotate(-90 36 36)" />
+      </svg>
+      <div><b>{Math.floor(hari) + 1}</b><small>{hukum === 'suci' ? 'hari suci' : `dari ${batas}`}</small></div>
+    </div>
+  );
+}
+
 function gabungBlok(r: Rentang[], kini: Rentang) {
   const i = r.indexOf(kini);
   let mulai = kini.mulai;
@@ -179,7 +219,10 @@ function FormCatatan({ awal, tutup, simpan }: {
   simpan: (c: Omit<Catatan, 'id'>) => void;
 }) {
   const [jenis, setJenis] = useState<JenisCatatan>(awal.jenis);
-  const [waktu, setWaktu] = useState(keInputLokal(awal.t));
+  const [tgl, setTgl] = useState(keTanggal(awal.t));
+  const [jam, setJam] = useState(keJam(awal.t));
+  const [ubahWaktu, setUbahWaktu] = useState(false);
+  const t = dariInput(tgl, jam);
   const [warna, setWarna] = useState<Warna>('merah');
   const [kental, setKental] = useState(false);
   const [bau, setBau] = useState(false);
@@ -195,7 +238,20 @@ function FormCatatan({ awal, tutup, simpan }: {
             </button>
           ))}
         </div>
-        <label>Waktu<input type="datetime-local" value={waktu} onChange={(e) => setWaktu(e.target.value)} /></label>
+        <div className="waktu">
+          <div>
+            <p className="label">Waktu</p>
+            <p className="waktu-isi">{fmtTgl.format(t)}, pukul {jam.replace(':', '.')}</p>
+            {!ubahWaktu && Math.abs(t - Date.now()) < 120_000 && <p className="redup kecil">Sekarang</p>}
+          </div>
+          <button className="kecil-tombol" onClick={() => setUbahWaktu(!ubahWaktu)}>{ubahWaktu ? 'Selesai' : 'Ubah'}</button>
+        </div>
+        {ubahWaktu && (
+          <div className="dua">
+            <label>Tanggal<input type="date" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} /></label>
+            <label>Jam<input type="time" value={jam} onChange={(e) => e.target.value && setJam(e.target.value)} /></label>
+          </div>
+        )}
         {jenis === 'darah' && (
           <>
             <p className="label">Warna darah</p>
@@ -217,7 +273,6 @@ function FormCatatan({ awal, tutup, simpan }: {
         <div className="aksi">
           <button onClick={tutup}>Batal</button>
           <button className="utama" onClick={() => {
-            const t = new Date(waktu).getTime();
             if (Number.isNaN(t)) return;
             simpan(jenis === 'darah' ? { t, jenis, warna, kental, bau } : { t, jenis });
           }}>Simpan</button>
@@ -304,7 +359,10 @@ function Kalender({ hasil, catatan, sekarang, hapus, buka }: {
         {catHari.length > 0 && <h4>Catatan</h4>}
         {catHari.map((c) => <BarisCatatan key={c.id} c={c} hapus={hapus} />)}
         <div className="aksi">
-          <button onClick={() => buka('darah', pilih + 7 * 3_600_000)}>+ Catat di hari ini</button>
+          <button className="utama" onClick={() => {
+            const n = new Date();
+            buka('darah', new Date(new Date(pilih).setHours(n.getHours(), n.getMinutes(), 0, 0)).getTime());
+          }}>+ Catat di tanggal ini</button>
         </div>
       </div>
     </section>
@@ -388,14 +446,36 @@ function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; se
     f.text().then((s) => {
       try {
         const d = JSON.parse(s);
-        if (Array.isArray(d.catatan)) setData({ catatan: d.catatan, profil: d.profil ?? {} });
+        if (Array.isArray(d.catatan)) setData({ catatan: d.catatan, profil: d.profil ?? {}, tampilan: d.tampilan ?? data.tampilan });
       } catch {
         alert('Berkas tidak dapat dibaca.');
       }
     });
 
+  const tampilan = data.tampilan ?? { tema: 'mawar', mode: 'otomatis' as ModeTampilan };
+  const ubahTampilan = (q: Partial<typeof tampilan>) => setData((d) => ({ ...d, tampilan: { ...tampilan, ...q } }));
+
   return (
     <section>
+      <div className="kartu">
+        <h3>Warna tema</h3>
+        <div className="tema">
+          {TEMA.map((t) => (
+            <button key={t.id} className={tampilan.tema === t.id ? 'aktif' : ''} onClick={() => ubahTampilan({ tema: t.id })}>
+              <span className="contoh" style={{ background: t.warna }} />
+              {t.nama}
+            </button>
+          ))}
+        </div>
+        <h3 style={{ marginTop: 14 }}>Mode</h3>
+        <div className="pilihan">
+          {(['otomatis', 'terang', 'gelap'] as ModeTampilan[]).map((m) => (
+            <button key={m} className={tampilan.mode === m ? 'aktif' : ''} onClick={() => ubahTampilan({ mode: m })}>
+              {m === 'otomatis' ? 'Otomatis' : m === 'terang' ? 'Terang' : 'Gelap'}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="kartu form">
         <h3>Data diri</h3>
         <label>Tanggal lahir (opsional, untuk syarat usia 9 tahun)
@@ -427,7 +507,7 @@ function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; se
         <div className="aksi">
           <button onClick={ekspor}>Simpan cadangan</button>
           <label className="tombol">Pulihkan<input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && impor(e.target.files[0])} /></label>
-          <button className="bahaya" onClick={() => confirm('Hapus semua catatan?') && setData({ catatan: [], profil: {} })}>Hapus semua</button>
+          <button className="bahaya" onClick={() => confirm('Hapus semua catatan?') && setData({ catatan: [], profil: {}, tampilan: data.tampilan })}>Hapus semua</button>
         </div>
       </div>
     </section>

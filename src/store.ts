@@ -3,10 +3,27 @@ import type { Catatan, Profil } from './engine/types';
 
 const KUNCI = 'haidl:v1';
 
+export type ModeTampilan = 'otomatis' | 'terang' | 'gelap';
+
+export interface Tampilan {
+  tema: string;
+  mode: ModeTampilan;
+}
+
 export interface Data {
   catatan: Catatan[];
   profil: Profil;
+  tampilan?: Tampilan;
 }
+
+export const TEMA: { id: string; nama: string; warna: string }[] = [
+  { id: 'mawar', nama: 'Mawar', warna: '#b0305c' },
+  { id: 'ungu', nama: 'Lavender', warna: '#6d4bb8' },
+  { id: 'hijau', nama: 'Zaitun', warna: '#2f7a5f' },
+  { id: 'biru', nama: 'Laut', warna: '#25679a' },
+  { id: 'kopi', nama: 'Kopi', warna: '#8a5a3b' },
+  { id: 'malam', nama: 'Malam', warna: '#3c4a6b' },
+];
 
 function muat(): Data {
   try {
