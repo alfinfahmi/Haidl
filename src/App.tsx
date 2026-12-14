@@ -60,7 +60,7 @@ export default function App() {
     <div className="app">
       <header className="atas">
         <div>
-          <h1>Haidl</h1>
+          <h1>Kalender Haidl</h1>
           <p className="sub">{tanggalHijri(new Date(sekarang))}</p>
         </div>
       </header>

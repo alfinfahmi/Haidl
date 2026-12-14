@@ -1,4 +1,4 @@
-# Haidl — Kalender Haid, Nifas & Istihadhah
+# Kalender Haidl — Haid, Nifas & Istihadhah
 
 Aplikasi pencatat dan penghitung hukum darah wanita berdasarkan kitab
 **«الإبانة والإفاضة في أحكام الحيض والنفاس والاستحاضة»**
