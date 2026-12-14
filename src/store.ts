@@ -16,13 +16,16 @@ export interface Data {
   tampilan?: Tampilan;
 }
 
+/** Mawar + tujuh tema warna AFLAK (lib/theme/app_theme.dart) agar seragam. */
 export const TEMA: { id: string; nama: string; warna: string }[] = [
-  { id: 'mawar', nama: 'Mawar', warna: '#b0305c' },
-  { id: 'ungu', nama: 'Lavender', warna: '#6d4bb8' },
-  { id: 'hijau', nama: 'Zaitun', warna: '#2f7a5f' },
-  { id: 'biru', nama: 'Laut', warna: '#25679a' },
-  { id: 'kopi', nama: 'Kopi', warna: '#8a5a3b' },
-  { id: 'malam', nama: 'Malam', warna: '#3c4a6b' },
+  { id: 'mawar', nama: 'Mawar', warna: '#a82c55' },
+  { id: 'hijau', nama: 'Hijau Zamrud', warna: '#0d5c3a' },
+  { id: 'biru', nama: 'Biru Samudra', warna: '#0e4c7a' },
+  { id: 'teal', nama: 'Toska', warna: '#00636b' },
+  { id: 'coklat', nama: 'Coklat Kayu', warna: '#6b4226' },
+  { id: 'marun', nama: 'Merah Marun', warna: '#7a1f2b' },
+  { id: 'ungu', nama: 'Ungu Anggur', warna: '#4f2d7f' },
+  { id: 'abu', nama: 'Abu Batu', warna: '#37474f' },
 ];
 
 function muat(): Data {

@@ -61,7 +61,7 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  const tema = data.tampilan?.tema ?? 'mawar';
+  const tema = TEMA.some((t) => t.id === data.tampilan?.tema) ? data.tampilan!.tema : 'mawar';
   const mode = data.tampilan?.mode ?? 'otomatis';
   useEffect(() => {
     const el = document.documentElement;
@@ -452,7 +452,8 @@ function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; se
       }
     });
 
-  const tampilan = data.tampilan ?? { tema: 'mawar', mode: 'otomatis' as ModeTampilan };
+  const tampilan = { tema: 'mawar', mode: 'otomatis' as ModeTampilan, ...data.tampilan };
+  if (!TEMA.some((t) => t.id === tampilan.tema)) tampilan.tema = 'mawar';
   const ubahTampilan = (q: Partial<typeof tampilan>) => setData((d) => ({ ...d, tampilan: { ...tampilan, ...q } }));
 
   return (
