@@ -59,8 +59,8 @@ export function Pengaturan({ data, setData, kal, sekarang, kunci }: {
           ))}
         </div>
       </div>
-      <SetelanLokasi lokasi={data.lokasi} setelan={data.shalat}
-        ubahLokasi={(l) => setData((d) => ({ ...d, lokasi: l }))}
+      <SetelanLokasi lokasi={data.lokasi} manual={data.lokasiManual} setelan={data.shalat}
+        ubahLokasi={(l, manual) => setData((d) => ({ ...d, lokasi: l, lokasiManual: manual }))}
         ubahSetelan={(x) => setData((d) => ({ ...d, shalat: x }))} />
       <SetelanKalender data={data} setData={setData} kal={kal} sekarang={sekarang} />
       <div className="kartu form">

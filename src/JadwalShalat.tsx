@@ -127,10 +127,39 @@ function jarak(a: { lat: number; lng: number }, b: Baris) {
   return x * x + y * y;
 }
 
-export function SetelanLokasi({ lokasi, setelan, ubahLokasi, ubahSetelan }: {
+/** Lokasi dari GPS perangkat: koordinat GPS, zona & nama dari kecamatan terdekat. */
+export function lokasiDariGps(): Promise<Lokasi> {
+  return new Promise((ok, gagal) => {
+    if (!navigator.geolocation) return gagal(new Error('Perangkat ini tidak mendukung GPS.'));
+    navigator.geolocation.getCurrentPosition(
+      async (p) => {
+        try {
+          const d = await muatKecamatan();
+          const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+          const dekat = d.reduce((a, b) => (jarak(pos, b) < jarak(pos, a) ? b : a));
+          ok({
+            ...keLokasi(dekat),
+            nama: `${keLokasi(dekat).nama} (GPS)`,
+            lat: +pos.lat.toFixed(5),
+            lng: +pos.lng.toFixed(5),
+            elevasi: p.coords.altitude && p.coords.altitude > 0 ? Math.round(p.coords.altitude) : dekat[5],
+          });
+        } catch (e) {
+          gagal(e);
+        }
+      },
+      () => gagal(new Error('Izin lokasi ditolak atau GPS tidak aktif. Silakan cari nama kecamatan.')),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10 * 60_000 },
+    );
+  });
+}
+
+export function SetelanLokasi({ lokasi, manual, setelan, ubahLokasi, ubahSetelan }: {
   lokasi?: Lokasi;
+  manual?: boolean;
   setelan?: SetelanShalat;
-  ubahLokasi: (l: Lokasi) => void;
+  /** manual = true bila dipilih dari daftar kecamatan. */
+  ubahLokasi: (l: Lokasi, manual: boolean) => void;
   ubahSetelan: (s: SetelanShalat) => void;
 }) {
   const [cari, setCari] = useState('');
@@ -149,25 +178,10 @@ export function SetelanLokasi({ lokasi, setelan, ubahLokasi, ubahSetelan }: {
   }, [data, cari]);
 
   const gps = () => {
-    if (!navigator.geolocation) return setPesan('Perangkat ini tidak mendukung GPS.');
     setPesan('Mencari lokasi…');
-    navigator.geolocation.getCurrentPosition(
-      async (p) => {
-        const d = await muatKecamatan();
-        const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
-        const dekat = d.reduce((a, b) => (jarak(pos, b) < jarak(pos, a) ? b : a));
-        ubahLokasi({
-          ...keLokasi(dekat),
-          nama: `${keLokasi(dekat).nama} (GPS)`,
-          lat: +pos.lat.toFixed(5),
-          lng: +pos.lng.toFixed(5),
-          elevasi: p.coords.altitude && p.coords.altitude > 0 ? Math.round(p.coords.altitude) : dekat[5],
-        });
-        setPesan('');
-      },
-      () => setPesan('Izin lokasi ditolak atau GPS tidak aktif. Silakan cari nama kecamatan.'),
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
+    lokasiDariGps()
+      .then((l) => { ubahLokasi(l, false); setPesan(''); })
+      .catch((e: Error) => setPesan(e.message));
   };
 
   return (
@@ -182,11 +196,13 @@ export function SetelanLokasi({ lokasi, setelan, ubahLokasi, ubahSetelan }: {
           </span>
         </p>
       ) : (
-        <p className="redup kecil">Belum ada lokasi. Pakai GPS atau cari kecamatan (7.274 kecamatan dari data AFLAK).</p>
+        <p className="redup kecil">Belum ada lokasi. Izinkan akses lokasi, atau cari kecamatan (7.274 kecamatan dari data AFLAK).</p>
       )}
-      <div className="aksi">
-        <button onClick={gps}>📍 Pakai lokasi GPS</button>
+      <div className="pilihan">
+        <button className={!manual ? 'aktif' : ''} onClick={gps}>📍 Otomatis (GPS)</button>
+        <button className={manual ? 'aktif' : ''} onClick={() => setPesan('Ketik nama kecamatan atau kabupaten di bawah.')}>Pilih kecamatan</button>
       </div>
+      <p className="redup kecil">{manual ? 'Lokasi tetap seperti yang dipilih.' : 'Lokasi diperbarui dari GPS setiap aplikasi dibuka.'}</p>
       <label>Cari kecamatan / kabupaten
         <input type="search" placeholder="mis. Mojoroto" value={cari} onChange={(e) => setCari(e.target.value)} />
       </label>
@@ -194,7 +210,7 @@ export function SetelanLokasi({ lokasi, setelan, ubahLokasi, ubahSetelan }: {
       {hasil.length > 0 && (
         <div className="daftar-lokasi">
           {hasil.map((b) => (
-            <button key={b.join()} onClick={() => { ubahLokasi(keLokasi(b)); setCari(''); }}>
+            <button key={b.join()} onClick={() => { ubahLokasi(keLokasi(b), true); setCari(''); setPesan(''); }}>
               <b>{b[0]}</b>
               <span className="redup kecil">{b[1]}, {b[2]}</span>
             </button>
