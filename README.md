@@ -18,9 +18,11 @@ Semua catatan disimpan **hanya di perangkat pengguna** (localStorage). Tidak ada
 
 - Catat darah keluar (warna: hitam, merah, asyqar, kuning, keruh; kental; berbau), darah berhenti, dan melahirkan, lengkap dengan jam.
 - Hukum otomatis tiap rentang waktu: **haid, nifas, istihadhah/fasad, suci, mutahayyirah**, beserta alasan dan halaman kitab.
-- Kalender Masehi + tanggal Hijriah (Umm al-Qura).
+- Kalender Masehi + tanggal Hijriah: hisab kriteria MABIMS (bawaan, seperti Kemenag/NU) atau Ummul Qura, bisa dikoreksi ±1 hari per bulan mengikuti sidang isbat.
 - Kebiasaan (‘adah) haid, suci, dan nifas diperbarui otomatis; perkiraan haid berikutnya.
 - Hitungan hutang puasa Ramadan.
+- Pengingat bila darah tercatat masih keluar lebih dari sehari, dan peringatan menjelang batas 15 hari haid / 60 hari nifas.
+- Catatan bisa diubah; cadangan diperiksa dan dikonfirmasi sebelum dipulihkan.
 - Panduan ringkas isi kitab (8 pelajaran).
 - Cadangan & pulihkan data (berkas JSON).
 

@@ -225,3 +225,13 @@ label.cek input { width: 20px; height: 20px; accent-color: var(--utama); }
   .lembar::before { display: none; }
   @keyframes muncul { from { transform: scale(0.96); opacity: 0; } }
 }
+
+/* pengingat, ubah catatan, setelan kalender hijriah */
+.kartu.tanya { border: 1.5px solid var(--utama-terang); }
+.kartu.tanya h3 { margin-top: 0; }
+.tombol-baris { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.tombol-baris button { padding: 6px 12px; border-radius: 10px; border: 1px solid var(--garis); background: transparent; color: inherit; cursor: pointer; font-size: 0.85rem; min-height: 34px; }
+.baris-bulan { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--garis); }
+.baris-bulan p { margin: 2px 0 0; }
+.peringatan-teks { color: var(--istihadhah); }
+.tombol-baris .hapus { color: #c0392b; border-color: transparent; }

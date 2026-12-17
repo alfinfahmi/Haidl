@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hariStr, hitung, hukumPada, perkiraanBerikut } from './engine/hitung';
 import { HARI, WARNA_LABEL, type Catatan, type Hukum, type JenisCatatan, type Rentang, type Warna } from './engine/types';
-import { hutangPuasa, tanggalHijri, hijriAngka } from './hijri';
+import { KalenderHijri, NAMA_BULAN, SETELAN_HIJRI_AWAL, kunciBulan, type SistemHijri } from './hijri';
 import { PANDUAN, PENAFIAN } from './panduan';
-import { idBaru, TEMA, useData, type ModeTampilan } from './store';
+import { bacaCadangan, idBaru, TEMA, useData, type Data, type ModeTampilan } from './store';
 
 type Tab = 'beranda' | 'kalender' | 'riwayat' | 'panduan' | 'pengaturan';
 
@@ -54,7 +54,7 @@ export default function App() {
   const [data, setData] = useData();
   const [tab, setTab] = useState<Tab>('beranda');
   const [sekarang, setSekarang] = useState(Date.now());
-  const [form, setForm] = useState<{ jenis: JenisCatatan; t: number } | null>(null);
+  const [form, setForm] = useState<{ jenis: JenisCatatan; t: number; lama?: Catatan } | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setSekarang(Date.now()), 60_000);
@@ -71,29 +71,35 @@ export default function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(el).getPropertyValue(gelap ? '--latar' : '--utama').trim());
   }, [tema, mode]);
 
-  const hasil = useMemo(() => hitung(data.catatan, data.profil, sekarang), [data, sekarang]);
+  const hasil = useMemo(() => hitung(data.catatan, data.profil, sekarang), [data.catatan, data.profil, sekarang]);
+  const kal = useMemo(() => new KalenderHijri(data.hijri ?? SETELAN_HIJRI_AWAL), [data.hijri]);
 
   const tambah = (c: Omit<Catatan, 'id'>) =>
     setData((d) => ({ ...d, catatan: [...d.catatan, { ...c, id: idBaru() }].sort((a, b) => a.t - b.t) }));
   const hapus = (id: string) => setData((d) => ({ ...d, catatan: d.catatan.filter((c) => c.id !== id) }));
+  const ganti = (c: Catatan) =>
+    setData((d) => ({ ...d, catatan: d.catatan.map((x) => (x.id === c.id ? c : x)).sort((a, b) => a.t - b.t) }));
+  const ubah = (c: Catatan) => setForm({ jenis: c.jenis, t: c.t, lama: c });
 
   return (
     <div className="app">
       <header className="atas">
         <h1>Kalender Haidl</h1>
-        <p className="sub">{fmtTglPendek.format(sekarang)} · {tanggalHijri(new Date(sekarang))}</p>
+        <p className="sub">{fmtTglPendek.format(sekarang)} · {kal.teks(sekarang)}</p>
       </header>
       <main>
         {tab === 'beranda' && (
-          <Beranda hasil={hasil} sekarang={sekarang} catatan={data.catatan} buka={(jenis) => setForm({ jenis, t: Date.now() })} />
+          <Beranda hasil={hasil} sekarang={sekarang} catatan={data.catatan} kal={kal} cekDarah={data.cekDarah}
+            masihKeluar={() => setData((d) => ({ ...d, cekDarah: Date.now() }))}
+            buka={(jenis) => setForm({ jenis, t: Date.now() })} />
         )}
         {tab === 'kalender' && (
-          <Kalender hasil={hasil.rentang} catatan={data.catatan} sekarang={sekarang} hapus={hapus}
+          <Kalender hasil={hasil.rentang} catatan={data.catatan} sekarang={sekarang} hapus={hapus} ubah={ubah} kal={kal}
             buka={(jenis, t) => setForm({ jenis, t })} />
         )}
-        {tab === 'riwayat' && <Riwayat catatan={data.catatan} rentang={hasil.rentang} hapus={hapus} />}
+        {tab === 'riwayat' && <Riwayat catatan={data.catatan} rentang={hasil.rentang} hapus={hapus} ubah={ubah} />}
         {tab === 'panduan' && <Panduan />}
-        {tab === 'pengaturan' && <Pengaturan data={data} setData={setData} />}
+        {tab === 'pengaturan' && <Pengaturan data={data} setData={setData} kal={kal} sekarang={sekarang} />}
       </main>
       <nav className="bawah">
         {(
@@ -111,17 +117,20 @@ export default function App() {
           </button>
         ))}
       </nav>
-      {form && <FormCatatan awal={form} tutup={() => setForm(null)} simpan={(c) => { tambah(c); setForm(null); }} />}
+      {form && <FormCatatan awal={form} tutup={() => setForm(null)} simpan={(c) => { if (form.lama) ganti({ ...c, id: form.lama.id }); else tambah(c); setForm(null); }} />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
 
-function Beranda({ hasil, sekarang, catatan, buka }: {
+function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka }: {
   hasil: ReturnType<typeof hitung>;
   sekarang: number;
   catatan: Catatan[];
+  kal: KalenderHijri;
+  cekDarah?: number;
+  masihKeluar: () => void;
   buka: (j: JenisCatatan) => void;
 }) {
   const kini = hukumPada(hasil, sekarang - 1);
@@ -129,8 +138,13 @@ function Beranda({ hasil, sekarang, catatan, buka }: {
   const berdarah = terakhir?.jenis === 'darah';
   const blok = kini ? gabungBlok(hasil.rentang, kini) : null;
   const berikut = perkiraanBerikut(hasil);
-  const hutang = hutangPuasa(hasil.rentang);
+  const hutang = useMemo(() => kal.hutangPuasa(hasil.rentang), [kal, hasil.rentang]);
   const hukum: Hukum = kini?.hukum ?? 'suci';
+  // pengingat bila "darah berhenti" mungkin lupa dicatat
+  const tanyaDarah = berdarah && terakhir && sekarang - Math.max(terakhir.t, cekDarah ?? 0) >= HARI;
+  const hariKe = blok ? Math.floor((sekarang - blok.mulai) / HARI) + 1 : 0;
+  const batas = kini?.sementara && blok ? BATAS_HARI[hukum] : undefined;
+  const dekatBatas = batas !== undefined && hariKe >= batas - 2;
 
   return (
     <section>
@@ -146,6 +160,23 @@ function Beranda({ hasil, sekarang, catatan, buka }: {
           <p className="alasan">{catatan.length ? 'Tidak ada darah yang tercatat saat ini.' : 'Belum ada catatan. Mulailah dengan mencatat saat darah keluar.'}</p>
         )}
       </div>
+
+      {tanyaDarah && (
+        <div className="kartu tanya">
+          <h3>Apakah darah masih keluar?</h3>
+          <p>Catatan terakhir: darah keluar sejak {fmtJam.format(terakhir!.t)}. Bila sebenarnya sudah berhenti, catat waktu berhentinya agar hukumnya tidak keliru dihitung sebagai istihadhah.</p>
+          <div className="aksi">
+            <button onClick={masihKeluar}>Masih keluar</button>
+            <button className="utama" onClick={() => buka('berhenti')}>Sudah berhenti</button>
+          </div>
+        </div>
+      )}
+      {dekatBatas && (
+        <div className="kartu peringatan">
+          Hari ke-{hariKe} dari paling lama {batas} hari {hukum}. Bila darah melewati {batas} hari, hukumnya akan dihitung ulang
+          {hukum === 'haid' ? ' (mustahadhah: dikembalikan ke tamyiz atau kebiasaan)' : ' (sebagian menjadi istihadhah)'} dan shalat yang ditinggalkan sesudah batas itu wajib diqadha.
+        </div>
+      )}
 
       <div className="aksi-besar">
         <button className="utama" onClick={() => buka('darah')}><span className="ik">💧</span>{berdarah ? 'Warna berubah' : 'Darah keluar'}</button>
@@ -214,23 +245,23 @@ function gabungBlok(r: Rentang[], kini: Rentang) {
 // ---------------------------------------------------------------------------
 
 function FormCatatan({ awal, tutup, simpan }: {
-  awal: { jenis: JenisCatatan; t: number };
+  awal: { jenis: JenisCatatan; t: number; lama?: Catatan };
   tutup: () => void;
   simpan: (c: Omit<Catatan, 'id'>) => void;
 }) {
   const [jenis, setJenis] = useState<JenisCatatan>(awal.jenis);
   const [tgl, setTgl] = useState(keTanggal(awal.t));
   const [jam, setJam] = useState(keJam(awal.t));
-  const [ubahWaktu, setUbahWaktu] = useState(false);
+  const [ubahWaktu, setUbahWaktu] = useState(!!awal.lama || awal.jenis === 'berhenti');
   const t = dariInput(tgl, jam);
-  const [warna, setWarna] = useState<Warna>('merah');
-  const [kental, setKental] = useState(false);
-  const [bau, setBau] = useState(false);
+  const [warna, setWarna] = useState<Warna>(awal.lama?.warna ?? 'merah');
+  const [kental, setKental] = useState(!!awal.lama?.kental);
+  const [bau, setBau] = useState(!!awal.lama?.bau);
 
   return (
     <div className="latar" onClick={tutup}>
       <div className="lembar" onClick={(e) => e.stopPropagation()}>
-        <h3>Catatan baru</h3>
+        <h3>{awal.lama ? 'Ubah catatan' : 'Catatan baru'}</h3>
         <div className="pilihan">
           {(['darah', 'berhenti', 'melahirkan'] as JenisCatatan[]).map((j) => (
             <button key={j} className={jenis === j ? 'aktif' : ''} onClick={() => setJenis(j)}>
@@ -286,11 +317,13 @@ function FormCatatan({ awal, tutup, simpan }: {
 
 const URUTAN: Hukum[] = ['haid', 'nifas', 'mutahayyirah', 'istihadhah'];
 
-function Kalender({ hasil, catatan, sekarang, hapus, buka }: {
+function Kalender({ hasil, catatan, sekarang, hapus, ubah, kal, buka }: {
   hasil: Rentang[];
   catatan: Catatan[];
   sekarang: number;
   hapus: (id: string) => void;
+  ubah: (c: Catatan) => void;
+  kal: KalenderHijri;
   buka: (j: JenisCatatan, t: number) => void;
 }) {
   const [bulan, setBulan] = useState(() => { const d = new Date(sekarang); return new Date(d.getFullYear(), d.getMonth(), 1); });
@@ -328,7 +361,7 @@ function Kalender({ hasil, catatan, sekarang, hapus, buka }: {
         {hari.map((t) => {
           const d = new Date(t);
           const { hukum, darah } = hukumHari(t);
-          const h = hijriAngka(d);
+          const h = kal.tanggal(t);
           return (
             <button key={t} onClick={() => setPilih(t)}
               className={`hari h-${hukum} ${d.getMonth() !== bulan.getMonth() ? 'luar' : ''} ${t === pilih ? 'dipilih' : ''} ${t === awalHari(sekarang) ? 'kini' : ''}`}>
@@ -347,7 +380,7 @@ function Kalender({ hasil, catatan, sekarang, hapus, buka }: {
 
       <div className="kartu">
         <h3>{fmtTgl.format(pilih)}</h3>
-        <p className="redup kecil">{tanggalHijri(new Date(pilih))}</p>
+        <p className="redup kecil">{kal.teks(pilih)}</p>
         {diHari.length === 0 && <p className="redup">Suci, tidak ada darah.</p>}
         {diHari.map((r, i) => (
           <div key={i} className={`baris h-${r.hukum}`}>
@@ -357,32 +390,43 @@ function Kalender({ hasil, catatan, sekarang, hapus, buka }: {
           </div>
         ))}
         {catHari.length > 0 && <h4>Catatan</h4>}
-        {catHari.map((c) => <BarisCatatan key={c.id} c={c} hapus={hapus} />)}
-        <div className="aksi">
-          <button className="utama" onClick={() => {
-            const n = new Date();
-            buka('darah', new Date(new Date(pilih).setHours(n.getHours(), n.getMinutes(), 0, 0)).getTime());
-          }}>+ Catat di tanggal ini</button>
+        {catHari.map((c) => <BarisCatatan key={c.id} c={c} hapus={hapus} ubah={ubah} />)}
+        <p className="label" style={{ marginTop: 12 }}>Catat di tanggal ini</p>
+        <div className="aksi kiri">
+          {(['darah', 'berhenti', 'melahirkan'] as JenisCatatan[]).map((j) => (
+            <button key={j} className={j === 'darah' ? 'utama' : ''} onClick={() => {
+              const n = new Date();
+              buka(j, new Date(pilih).setHours(n.getHours(), n.getMinutes(), 0, 0));
+            }}>+ {j === 'darah' ? 'Darah keluar' : j === 'berhenti' ? 'Berhenti' : 'Melahirkan'}</button>
+          ))}
         </div>
       </div>
     </section>
   );
 }
 
-function BarisCatatan({ c, hapus }: { c: Catatan; hapus: (id: string) => void }) {
+function BarisCatatan({ c, hapus, ubah }: { c: Catatan; hapus: (id: string) => void; ubah: (c: Catatan) => void }) {
   return (
     <div className="catatan">
       <span>
         {fmtJam.format(c.t)} · {c.jenis === 'darah' ? `Darah ${WARNA_LABEL[c.warna ?? 'merah'].toLowerCase()}${c.kental ? ', kental' : ''}${c.bau ? ', berbau' : ''}` : c.jenis === 'berhenti' ? 'Darah berhenti' : 'Melahirkan'}
       </span>
-      <button className="hapus" onClick={() => confirm('Hapus catatan ini?') && hapus(c.id)}>Hapus</button>
+      <span className="tombol-baris">
+        <button className="ubah" onClick={() => ubah(c)}>Ubah</button>
+        <button className="hapus" onClick={() => confirm('Hapus catatan ini?') && hapus(c.id)}>Hapus</button>
+      </span>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
 
-function Riwayat({ catatan, rentang, hapus }: { catatan: Catatan[]; rentang: Rentang[]; hapus: (id: string) => void }) {
+function Riwayat({ catatan, rentang, hapus, ubah }: {
+  catatan: Catatan[];
+  rentang: Rentang[];
+  hapus: (id: string) => void;
+  ubah: (c: Catatan) => void;
+}) {
   // ringkas per blok hukum (haid/nifas) terbaru di atas
   const blok: { hukum: Hukum; mulai: number; akhir: number }[] = [];
   for (const r of rentang) {
@@ -405,7 +449,7 @@ function Riwayat({ catatan, rentang, hapus }: { catatan: Catatan[]; rentang: Ren
       <div className="kartu">
         <h3>Semua catatan</h3>
         {catatan.length === 0 && <p className="redup">Belum ada.</p>}
-        {[...catatan].reverse().map((c) => <BarisCatatan key={c.id} c={c} hapus={hapus} />)}
+        {[...catatan].reverse().map((c) => <BarisCatatan key={c.id} c={c} hapus={hapus} ubah={ubah} />)}
       </div>
     </section>
   );
@@ -430,7 +474,12 @@ function Panduan() {
   );
 }
 
-function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; setData: ReturnType<typeof useData>[1] }) {
+function Pengaturan({ data, setData, kal, sekarang }: {
+  data: Data;
+  setData: ReturnType<typeof useData>[1];
+  kal: KalenderHijri;
+  sekarang: number;
+}) {
   const p = data.profil;
   const ubah = (q: Partial<typeof p>) => setData((d) => ({ ...d, profil: { ...d.profil, ...q } }));
   const angka = (s: string) => (s === '' ? undefined : Math.max(0, Number(s)));
@@ -444,12 +493,11 @@ function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; se
   };
   const impor = (f: File) =>
     f.text().then((s) => {
-      try {
-        const d = JSON.parse(s);
-        if (Array.isArray(d.catatan)) setData({ catatan: d.catatan, profil: d.profil ?? {}, tampilan: d.tampilan ?? data.tampilan });
-      } catch {
-        alert('Berkas tidak dapat dibaca.');
-      }
+      const d = bacaCadangan(s, data.tampilan);
+      if (typeof d === 'string') return alert(`Cadangan tidak dapat dipulihkan. ${d}`);
+      const pesan = `Pulihkan ${d.catatan.length} catatan dari cadangan ini?` +
+        (data.catatan.length ? ` ${data.catatan.length} catatan yang ada sekarang akan diganti.` : '');
+      if (confirm(pesan)) setData(d);
     });
 
   const tampilan = { tema: 'mawar', mode: 'otomatis' as ModeTampilan, ...data.tampilan };
@@ -477,6 +525,7 @@ function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; se
           ))}
         </div>
       </div>
+      <SetelanKalender data={data} setData={setData} kal={kal} sekarang={sekarang} />
       <div className="kartu form">
         <h3>Data diri</h3>
         <label>Tanggal lahir (opsional, untuk syarat usia 9 tahun)
@@ -507,10 +556,65 @@ function Pengaturan({ data, setData }: { data: ReturnType<typeof useData>[0]; se
         <p className="redup kecil">Semua catatan hanya tersimpan di perangkat ini.</p>
         <div className="aksi">
           <button onClick={ekspor}>Simpan cadangan</button>
-          <label className="tombol">Pulihkan<input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && impor(e.target.files[0])} /></label>
-          <button className="bahaya" onClick={() => confirm('Hapus semua catatan?') && setData({ catatan: [], profil: {}, tampilan: data.tampilan })}>Hapus semua</button>
+          <label className="tombol">Pulihkan<input type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) impor(f); }} /></label>
+          <button className="bahaya" onClick={() => confirm('Hapus semua catatan?') && setData({ catatan: [], profil: {}, tampilan: data.tampilan, hijri: data.hijri })}>Hapus semua</button>
         </div>
       </div>
     </section>
+  );
+}
+
+function SetelanKalender({ data, setData, kal, sekarang }: {
+  data: Data;
+  setData: ReturnType<typeof useData>[1];
+  kal: KalenderHijri;
+  sekarang: number;
+}) {
+  const setelan = data.hijri ?? SETELAN_HIJRI_AWAL;
+  const ubah = (q: Partial<typeof setelan>) => setData((d) => ({ ...d, hijri: { ...setelan, ...q } }));
+  const ini = kal.bulanPada(sekarang);
+  const depan = kal.bulanPada(ini.akhir);
+  const geser = (tahun: number, bulan: number, n: number) => {
+    const k = kunciBulan(tahun, bulan);
+    const koreksi = { ...setelan.koreksi };
+    const baru = (koreksi[k] ?? 0) + n;
+    if (baru) koreksi[k] = baru;
+    else delete koreksi[k];
+    ubah({ koreksi });
+  };
+  return (
+    <div className="kartu">
+      <h3>Kalender hijriah</h3>
+      <div className="pilihan">
+        {(['mabims', 'ummulqura'] as SistemHijri[]).map((m) => (
+          <button key={m} className={setelan.sistem === m ? 'aktif' : ''} onClick={() => ubah({ sistem: m })}>
+            {m === 'mabims' ? 'MABIMS (Indonesia)' : 'Ummul Qura (Saudi)'}
+          </button>
+        ))}
+      </div>
+      <p className="redup kecil">
+        {setelan.sistem === 'mabims'
+          ? 'Hisab kriteria MABIMS seperti Kemenag dan NU: hilal setinggi minimal 3° dengan elongasi minimal 6,4° saat matahari terbenam.'
+          : 'Kalender resmi Arab Saudi. Awal bulannya sering lebih dulu sehari dari Indonesia.'}
+        {' '}Bila hasil sidang isbat berbeda, geser tanggal 1 di bawah ini.
+      </p>
+      {[ini, depan].map((b) => {
+        const k = setelan.koreksi[kunciBulan(b.tahun, b.bulan)] ?? 0;
+        const panjang = Math.round((b.akhir - b.mulai) / HARI);
+        return (
+          <div className="baris-bulan" key={b.mulai}>
+            <div>
+              <b>1 {NAMA_BULAN[b.bulan - 1]} {b.tahun} H</b>
+              <p className="redup kecil">{fmtTgl.format(b.mulai)}{k ? ` (dikoreksi ${k > 0 ? '+' : ''}${k} hari)` : ''}</p>
+              {(panjang < 29 || panjang > 30) && <p className="kecil peringatan-teks">Bulan ini menjadi {panjang} hari, periksa koreksinya.</p>}
+            </div>
+            <span className="tombol-baris">
+              <button onClick={() => geser(b.tahun, b.bulan, -1)} aria-label="Majukan sehari">−1</button>
+              <button onClick={() => geser(b.tahun, b.bulan, 1)} aria-label="Mundurkan sehari">+1</button>
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
