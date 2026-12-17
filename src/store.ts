@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Catatan, Profil } from './engine/types';
 import type { SetelanHijri } from './hijri';
+import type { Lokasi, SetelanShalat } from './shalat/waktu';
 
 const KUNCI = 'haidl:v1';
 
@@ -18,6 +19,11 @@ export interface Data {
   hijri?: SetelanHijri;
   /** Waktu terakhir pengguna menjawab "darah masih keluar". */
   cekDarah?: number;
+  /** Lokasi untuk jadwal shalat. */
+  lokasi?: Lokasi;
+  shalat?: SetelanShalat;
+  /** Qadha shalat yang sudah dikerjakan: kunci `${waktu}-${shalat}`. */
+  qadhaSelesai?: string[];
 }
 
 /** Mawar + tujuh tema warna AFLAK (lib/theme/app_theme.dart) agar seragam. */
