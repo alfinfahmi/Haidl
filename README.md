@@ -30,6 +30,8 @@ Semua catatan disimpan **hanya di perangkat pengguna** (localStorage). Tidak ada
 - Catatan bisa diubah; cadangan diperiksa dan dikonfirmasi sebelum dipulihkan.
 - Panduan ringkas isi kitab (8 pelajaran).
 - Cadangan & pulihkan data (berkas JSON).
+- Kunci aplikasi opsional: PIN 4–6 angka, plus sidik jari / Face ID di aplikasi Android & iPhone.
+- Di Android & iPhone data disimpan di penyimpanan native (Capacitor Preferences), tidak hanya localStorage.
 
 ## Kaidah yang dipakai (src/engine/hitung.ts)
 

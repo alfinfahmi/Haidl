@@ -255,3 +255,26 @@ label.cek.sudah { text-decoration: line-through; color: var(--redup); }
 .daftar-lokasi button:last-child { border-bottom: 0; }
 .tiga { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 input[type='search'], select { padding: 10px 12px; border: 1px solid var(--garis); border-radius: 12px; background: var(--latar); min-height: 46px; color: var(--teks); width: 100%; font: inherit; }
+
+/* kunci aplikasi */
+.layar-kunci { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: linear-gradient(160deg, var(--utama), var(--utama-2)); color: #fff; }
+.layar-kunci .redup { color: rgba(255, 255, 255, 0.8); }
+.logo-kunci { font-size: 2.2rem; }
+.papan-pin { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 300px; margin: 0 auto; }
+.papan-pin h2 { margin: 0; font-size: 1.2rem; text-align: center; }
+.papan-pin p { margin: 0; min-height: 1.3em; font-size: 0.9rem; text-align: center; }
+.papan-pin .salah { color: #ffd2d2; font-weight: 600; }
+.lembar .papan-pin .salah { color: #c0392b; }
+.titik-pin { display: flex; gap: 14px; margin: 6px 0 10px; }
+.titik-pin i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; opacity: 0.7; }
+.titik-pin i.isi { background: currentColor; opacity: 1; }
+.titik-pin.goyang { animation: goyang 0.3s; }
+@keyframes goyang { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.tombol-pin { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; justify-content: center; }
+.tombol-pin button { width: 72px; height: 72px; border-radius: 50%; border: 0; font-size: 1.6rem; font-weight: 500; cursor: pointer; background: rgba(255, 255, 255, 0.16); color: inherit; }
+.lembar .tombol-pin button { background: var(--utama-lembut, rgba(0, 0, 0, 0.06)); }
+.tombol-pin button.teks { background: transparent; font-size: 0.85rem; font-weight: 600; }
+.tombol-pin button.teks[aria-label] { font-size: 1.4rem; }
+.papan-pin .lanjut { margin-top: 8px; width: 100%; padding: 12px; border-radius: 14px; border: 0; font-weight: 600; background: linear-gradient(135deg, var(--utama), var(--utama-2)); color: #fff; cursor: pointer; }
+.papan-pin .lanjut:disabled { opacity: 0.4; cursor: not-allowed; }
+.layar-kunci .lupa { margin-top: 10px; background: none; border: 0; color: rgba(255, 255, 255, 0.85); text-decoration: underline; cursor: pointer; }
