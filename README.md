@@ -20,7 +20,12 @@ Semua catatan disimpan **hanya di perangkat pengguna** (localStorage). Tidak ada
 - Hukum otomatis tiap rentang waktu: **haid, nifas, istihadhah/fasad, suci, mutahayyirah**, beserta alasan dan halaman kitab.
 - Kalender Masehi + tanggal Hijriah: hisab kriteria MABIMS (bawaan, seperti Kemenag/NU) atau Ummul Qura, bisa dikoreksi ±1 hari per bulan mengikuti sidang isbat.
 - Kebiasaan (‘adah) haid, suci, dan nifas diperbarui otomatis; perkiraan haid berikutnya.
-- Hitungan hutang puasa Ramadan.
+- **Jadwal shalat berdasarkan lokasi** (GPS atau cari dari 7.274 kecamatan), dihitung dengan cara AFLAK:
+  Subuh −19,8°, Isya' −17,8°, ihtiyath 2 menit (bisa diubah di Atur).
+- **Qadha shalat** otomatis saat haid/nifas datang setelah masuk waktu (thuru' al-mani') atau berhenti
+  sebelum waktu habis (zawal al-mani', termasuk shalat sebelumnya yang bisa dijamak) (hlm. 44–46).
+- Pengingat "Apakah darah masih keluar?" di setiap waktu shalat selama darah tercatat keluar.
+- Hitungan hutang puasa Ramadan (memakai waktu Subuh–Maghrib lokasi).
 - Pengingat bila darah tercatat masih keluar lebih dari sehari, dan peringatan menjelang batas 15 hari haid / 60 hari nifas.
 - Catatan bisa diubah; cadangan diperiksa dan dikonfirmasi sebelum dipulihkan.
 - Panduan ringkas isi kitab (8 pelajaran).
@@ -92,3 +97,9 @@ src/panduan.ts ringkasan kitab
 src/hijri.ts  tanggal Hijriah & hutang puasa
 android/ ios/ proyek native Capacitor
 ```
+
+## Sumber data & algoritma jadwal shalat
+
+Algoritma waktu shalat (`src/shalat/waktu.ts`) dan daftar koordinat kecamatan (`public/data/kecamatan.json`)
+diambil dari aplikasi **AFLAK — Falak Ma'had Aly Lirboyo** (Lajnah Falakiyah Ma'had 'Aly Lirboyo, Kediri),
+atas permintaan pemilik proyek.

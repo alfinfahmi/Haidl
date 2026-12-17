@@ -185,10 +185,11 @@ export class KalenderHijri {
   }
 
   /**
-   * Hari Ramadan yang puasanya batal karena haid/nifas (perkiraan: haid/nifas
-   * beririsan dengan siang hari pukul 04.00–18.00 waktu setempat).
+   * Hari Ramadan yang puasanya batal karena haid/nifas: haid/nifas beririsan dengan
+   * siang hari. `siang(t)` memberi [Subuh, Maghrib] untuk hari t (dari jadwal shalat);
+   * tanpa lokasi dipakai perkiraan pukul 04.00–18.00.
    */
-  hutangPuasa(rentang: Rentang[]) {
+  hutangPuasa(rentang: Rentang[], siang?: (t: number) => [number, number]) {
     const per: Record<number, string[]> = {};
     const hh = rentang.filter((r) => r.hukum === 'haid' || r.hukum === 'nifas');
     if (!hh.length) return per;
@@ -196,8 +197,7 @@ export class KalenderHijri {
     for (let t = awalHari(hh[0].mulai); t < akhir; t = tambahHari(t, 1)) {
       const h = this.tanggal(t);
       if (h.bulan !== 9) continue;
-      const fajar = new Date(t).setHours(4, 0, 0, 0);
-      const maghrib = new Date(t).setHours(18, 0, 0, 0);
+      const [fajar, maghrib] = siang ? siang(t) : [new Date(t).setHours(4, 0, 0, 0), new Date(t).setHours(18, 0, 0, 0)];
       if (hh.some((r) => r.mulai < maghrib && r.akhir > fajar)) {
         const d = new Date(t);
         (per[h.tahun] ??= []).push(`${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);

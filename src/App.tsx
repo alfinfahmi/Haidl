@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { hariStr, hitung, hukumPada, perkiraanBerikut } from './engine/hitung';
 import { HARI, WARNA_LABEL, type Catatan, type Hukum, type JenisCatatan, type Rentang, type Warna } from './engine/types';
 import { KalenderHijri, NAMA_BULAN, SETELAN_HIJRI_AWAL, kunciBulan, type SistemHijri } from './hijri';
+import { KartuJadwal, KartuQadha, SetelanLokasi } from './JadwalShalat';
 import { PANDUAN, PENAFIAN } from './panduan';
+import { LABEL_WAKTU, jadwalTanggal, jamDaerah, waktuFardhuPada, type Lokasi, type SetelanShalat } from './shalat/waktu';
 import { bacaCadangan, idBaru, TEMA, useData, type Data, type ModeTampilan } from './store';
 
 type Tab = 'beranda' | 'kalender' | 'riwayat' | 'panduan' | 'pengaturan';
@@ -91,6 +93,9 @@ export default function App() {
         {tab === 'beranda' && (
           <Beranda hasil={hasil} sekarang={sekarang} catatan={data.catatan} kal={kal} cekDarah={data.cekDarah}
             masihKeluar={() => setData((d) => ({ ...d, cekDarah: Date.now() }))}
+            lokasi={data.lokasi} setelanShalat={data.shalat} qadhaSelesai={data.qadhaSelesai ?? []}
+            tandaiQadha={(k, sudah) => setData((d) => ({ ...d, qadhaSelesai: sudah ? [...(d.qadhaSelesai ?? []), k] : (d.qadhaSelesai ?? []).filter((x) => x !== k) }))}
+            keAtur={() => setTab('pengaturan')}
             buka={(jenis) => setForm({ jenis, t: Date.now() })} />
         )}
         {tab === 'kalender' && (
@@ -124,7 +129,12 @@ export default function App() {
 
 // ---------------------------------------------------------------------------
 
-function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka }: {
+function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka, lokasi, setelanShalat, qadhaSelesai, tandaiQadha, keAtur }: {
+  lokasi?: Lokasi;
+  setelanShalat?: SetelanShalat;
+  qadhaSelesai: string[];
+  tandaiQadha: (k: string, sudah: boolean) => void;
+  keAtur: () => void;
   hasil: ReturnType<typeof hitung>;
   sekarang: number;
   catatan: Catatan[];
@@ -138,10 +148,18 @@ function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka }:
   const berdarah = terakhir?.jenis === 'darah';
   const blok = kini ? gabungBlok(hasil.rentang, kini) : null;
   const berikut = perkiraanBerikut(hasil);
-  const hutang = useMemo(() => kal.hutangPuasa(hasil.rentang), [kal, hasil.rentang]);
+  const hutang = useMemo(() => kal.hutangPuasa(hasil.rentang, lokasi ? (t) => {
+    const d = new Date(t);
+    const j = jadwalTanggal(d.getFullYear(), d.getMonth() + 1, d.getDate(), lokasi, setelanShalat);
+    return [j.subuh, j.maghrib];
+  } : undefined), [kal, hasil.rentang, lokasi, setelanShalat]);
   const hukum: Hukum = kini?.hukum ?? 'suci';
   // pengingat bila "darah berhenti" mungkin lupa dicatat
-  const tanyaDarah = berdarah && terakhir && sekarang - Math.max(terakhir.t, cekDarah ?? 0) >= HARI;
+  // Dengan lokasi: tanyakan di setiap waktu shalat yang sudah masuk dan belum diperiksa sejak awal waktunya.
+  // Tanpa lokasi: tanyakan bila catatan terakhir sudah lebih dari 24 jam.
+  const waktuKini = lokasi ? waktuFardhuPada(sekarang, lokasi, setelanShalat) : null;
+  const diperiksa = Math.max(terakhir?.t ?? 0, cekDarah ?? 0);
+  const tanyaDarah = berdarah && terakhir && (lokasi ? !!waktuKini && diperiksa < waktuKini.mulai : sekarang - diperiksa >= HARI);
   const hariKe = blok ? Math.floor((sekarang - blok.mulai) / HARI) + 1 : 0;
   const batas = kini?.sementara && blok ? BATAS_HARI[hukum] : undefined;
   const dekatBatas = batas !== undefined && hariKe >= batas - 2;
@@ -164,7 +182,11 @@ function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka }:
       {tanyaDarah && (
         <div className="kartu tanya">
           <h3>Apakah darah masih keluar?</h3>
-          <p>Catatan terakhir: darah keluar sejak {fmtJam.format(terakhir!.t)}. Bila sebenarnya sudah berhenti, catat waktu berhentinya agar hukumnya tidak keliru dihitung sebagai istihadhah.</p>
+          {waktuKini && lokasi ? (
+            <p>Sudah masuk waktu {LABEL_WAKTU[waktuKini.nama]} (sampai pukul {jamDaerah(waktuKini.akhir, lokasi.zona)}). Periksalah apakah darah sudah berhenti sebelum waktu ini habis: bila sudah suci, wajib mandi dan shalat {LABEL_WAKTU[waktuKini.nama]} (hlm. 33, 44).</p>
+          ) : (
+            <p>Catatan terakhir: darah keluar sejak {fmtJam.format(terakhir!.t)}. Bila sebenarnya sudah berhenti, catat waktu berhentinya agar hukumnya tidak keliru dihitung sebagai istihadhah.</p>
+          )}
           <div className="aksi">
             <button onClick={masihKeluar}>Masih keluar</button>
             <button className="utama" onClick={() => buka('berhenti')}>Sudah berhenti</button>
@@ -183,6 +205,9 @@ function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka }:
         <button disabled={!berdarah} onClick={() => buka('berhenti')}><span className="ik">✓</span>Darah berhenti</button>
         <button onClick={() => buka('melahirkan')}><span className="ik">👶</span>Melahirkan</button>
       </div>
+
+      <KartuJadwal lokasi={lokasi} setelan={setelanShalat} sekarang={sekarang} keAtur={keAtur} />
+      <KartuQadha rentang={hasil.rentang} lokasi={lokasi} setelan={setelanShalat} selesai={qadhaSelesai} tandai={tandaiQadha} />
 
       <div className="kartu">
         <h3>Kebiasaan (‘adah)</h3>
@@ -203,7 +228,7 @@ function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, buka }:
           {Object.entries(hutang).map(([th, hari]) => (
             <p key={th}>Ramadan {th} H: <b>{hari.length} hari</b></p>
           ))}
-          <p className="redup kecil">Perkiraan: haid/nifas yang mengenai siang hari (±04.00–18.00).</p>
+          <p className="redup kecil">{lokasi ? `Haid/nifas yang mengenai waktu Subuh sampai Maghrib di ${lokasi.nama}.` : 'Perkiraan: haid/nifas yang mengenai siang hari (±04.00–18.00). Atur lokasi agar memakai jadwal Subuh & Maghrib.'}</p>
         </div>
       )}
 
@@ -525,6 +550,9 @@ function Pengaturan({ data, setData, kal, sekarang }: {
           ))}
         </div>
       </div>
+      <SetelanLokasi lokasi={data.lokasi} setelan={data.shalat}
+        ubahLokasi={(l) => setData((d) => ({ ...d, lokasi: l }))}
+        ubahSetelan={(x) => setData((d) => ({ ...d, shalat: x }))} />
       <SetelanKalender data={data} setData={setData} kal={kal} sekarang={sekarang} />
       <div className="kartu form">
         <h3>Data diri</h3>
