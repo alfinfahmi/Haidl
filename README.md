@@ -30,6 +30,9 @@ Semua catatan disimpan **hanya di perangkat pengguna** (localStorage). Tidak ada
 - Catatan bisa diubah; cadangan diperiksa dan dikonfirmasi sebelum dipulihkan.
 - Panduan ringkas isi kitab (8 pelajaran).
 - Cadangan & pulihkan data (berkas JSON).
+- Notifikasi pengingat opsional (Android & iPhone): periksa darah setiap masuk waktu shalat selama darah tercatat keluar, dan sehari sebelum perkiraan haid.
+- Kartu wajib mandi saat haid/nifas berhenti, dan panduan amalan ihtiyath untuk mutahayyirah.
+- Bagikan atau cetak ringkasan riwayat darah beserta hukumnya untuk ditanyakan ke ustadzah.
 - Kunci aplikasi opsional: PIN 4–6 angka, plus sidik jari / Face ID di aplikasi Android & iPhone.
 - Di Android & iPhone data disimpan di penyimpanan native (Capacitor Preferences), tidak hanya localStorage.
 

@@ -4,6 +4,7 @@ import { type Catatan, type JenisCatatan } from './engine/types';
 import { KalenderHijri, SETELAN_HIJRI_AWAL } from './hijri';
 import { LayarKunci } from './LayarKunci';
 import { useKunci } from './kunci';
+import { rencanaPengingat, useSinkronPengingat } from './pengingat';
 import { idBaru, TEMA, useData } from './store';
 import { fmtTglPendek } from './ui';
 import { Beranda } from './layar/Beranda';
@@ -47,6 +48,12 @@ export default function App() {
     setData((d) => ({ ...d, catatan: d.catatan.map((x) => (x.id === c.id ? c : x)).sort((a, b) => a.t - b.t) }));
   const ubah = (c: Catatan) => setForm({ jenis: c.jenis, t: c.t, lama: c });
 
+  const rencana = useMemo(
+    () => rencanaPengingat({ catatan: data.catatan, hasil, sekarang, cekDarah: data.cekDarah, lokasi: data.lokasi, shalat: data.shalat }),
+    [data.catatan, hasil, sekarang, data.cekDarah, data.lokasi, data.shalat],
+  );
+  useSinkronPengingat(!!data.pengingat, rencana);
+
   if (kunci.terkunci && kunci.setelan) return <LayarKunci setelan={kunci.setelan} buka={kunci.buka} />;
 
   return (
@@ -68,7 +75,7 @@ export default function App() {
           <Kalender hasil={hasil.rentang} catatan={data.catatan} sekarang={sekarang} hapus={hapus} ubah={ubah} kal={kal}
             buka={(jenis, t) => setForm({ jenis, t })} />
         )}
-        {tab === 'riwayat' && <Riwayat catatan={data.catatan} rentang={hasil.rentang} hapus={hapus} ubah={ubah} />}
+        {tab === 'riwayat' && <Riwayat catatan={data.catatan} hasil={hasil} kal={kal} hapus={hapus} ubah={ubah} />}
         {tab === 'panduan' && <Panduan />}
         {tab === 'pengaturan' && <Pengaturan data={data} setData={setData} kal={kal} sekarang={sekarang} kunci={kunci} />}
       </main>

@@ -2,6 +2,7 @@ import { HARI } from '../engine/types';
 import { KalenderHijri, NAMA_BULAN, SETELAN_HIJRI_AWAL, kunciBulan, type SistemHijri } from '../hijri';
 import { SetelanLokasi } from '../JadwalShalat';
 import { KartuKunci } from '../LayarKunci';
+import { KartuPengingat } from './KartuPengingat';
 import { useKunci } from '../kunci';
 import { bacaCadangan, TEMA, useData, type Data, type ModeTampilan } from '../store';
 import { fmtTgl } from '../ui';
@@ -87,6 +88,7 @@ export function Pengaturan({ data, setData, kal, sekarang, kunci }: {
           Saya lupa kebiasaan haid saya (mutahayyirah)
         </label>
       </div>
+      <KartuPengingat aktif={!!data.pengingat} ada={!!data.lokasi} ubah={(v) => setData((d) => ({ ...d, pengingat: v }))} />
       <KartuKunci setelan={kunci.setelan} simpan={kunci.simpan} />
       <div className="kartu">
         <h3>Data</h3>

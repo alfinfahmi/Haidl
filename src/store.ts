@@ -24,6 +24,8 @@ export interface Data {
   shalat?: SetelanShalat;
   /** Qadha shalat yang sudah dikerjakan: kunci `${waktu}-${shalat}`. */
   qadhaSelesai?: string[];
+  /** Notifikasi pengingat di aplikasi Android/iPhone (bawaan: mati). */
+  pengingat?: boolean;
 }
 
 /** Mawar + tujuh tema warna AFLAK (lib/theme/app_theme.dart) agar seragam. */

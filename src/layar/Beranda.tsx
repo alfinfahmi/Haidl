@@ -41,6 +41,9 @@ export function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, 
   const hariKe = blok ? Math.floor((sekarang - blok.mulai) / HARI) + 1 : 0;
   const batas = kini?.sementara && blok ? BATAS_HARI[hukum] : undefined;
   const dekatBatas = batas !== undefined && hariKe >= batas - 2;
+  // baru berhenti dari haid/nifas: ingatkan mandi wajib
+  const hukumSebelum = terakhir?.jenis === 'berhenti' ? hukumPada(hasil, terakhir.t - 1)?.hukum : undefined;
+  const baruBerhenti = terakhir && sekarang - terakhir.t < HARI && (hukumSebelum === 'haid' || hukumSebelum === 'nifas') ? hukumSebelum : null;
 
   return (
     <section>
@@ -69,6 +72,25 @@ export function Beranda({ hasil, sekarang, catatan, kal, cekDarah, masihKeluar, 
             <button onClick={masihKeluar}>Masih keluar</button>
             <button className="utama" onClick={() => buka('berhenti')}>Sudah berhenti</button>
           </div>
+        </div>
+      )}
+      {baruBerhenti && (
+        <div className="kartu tanya">
+          <h3>Wajib mandi {baruBerhenti}</h3>
+          <p>Darah berhenti sejak {fmtJam.format(terakhir!.t)}. Mandilah lalu kerjakan shalat. Shalat yang waktunya masih tersisa saat darah berhenti juga wajib dikerjakan (lihat Qadha shalat di bawah).</p>
+          <p className="redup kecil">Bila darah keluar lagi sebelum genap 15 hari, masa bersih ini ikut dihukumi {baruBerhenti} (qaul as-sahb). Catat lagi, aplikasi akan menghitung ulang; puasa yang dikerjakan di masa bersih itu wajib diqadha.</p>
+        </div>
+      )}
+      {hukum === 'mutahayyirah' && (
+        <div className="kartu peringatan">
+          <h3>Amalan mutahayyirah (ihtiyath)</h3>
+          <p className="kecil">Karena lupa kebiasaan, setiap saat mungkin haid dan mungkin suci, maka diambil yang paling hati-hati (al-Ibanah hlm. 81–87):</p>
+          <ul className="kecil">
+            <li><b>Seperti orang haid:</b> tidak boleh berhubungan suami istri, membaca Al-Qur'an di luar shalat, menyentuh dan membawa mushaf, berdiam di masjid.</li>
+            <li><b>Seperti orang suci:</b> tetap wajib shalat fardhu, puasa Ramadan, dan boleh thawaf.</li>
+            <li><b>Mandi</b> setiap akan shalat fardhu (bila waktu berhentinya darah tidak diketahui), setelah masuk waktu, lalu segera shalat.</li>
+            <li><b>Puasa Ramadan</b> dikerjakan penuh, lalu wajib mengqadha. Cara qadha-nya rinci, tanyakan kepada ustadzah.</li>
+          </ul>
         </div>
       )}
       {dekatBatas && (
