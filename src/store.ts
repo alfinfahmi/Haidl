@@ -3,7 +3,7 @@ import type { Catatan, Profil } from './engine/types';
 import type { SetelanHijri } from './hijri';
 import type { Lokasi, SetelanShalat } from './shalat/waktu';
 
-const KUNCI = 'haidl:v1';
+import { baca, KUNCI_DATA, tulis } from './simpan';
 
 export type ModeTampilan = 'otomatis' | 'terang' | 'gelap';
 
@@ -40,7 +40,7 @@ export const TEMA: { id: string; nama: string; warna: string }[] = [
 
 function muat(): Data {
   try {
-    const s = localStorage.getItem(KUNCI);
+    const s = baca(KUNCI_DATA);
     if (s) return JSON.parse(s) as Data;
   } catch {
     /* abaikan */
@@ -48,11 +48,11 @@ function muat(): Data {
   return { catatan: [], profil: {} };
 }
 
-/** Data disimpan hanya di perangkat ini (localStorage), tidak dikirim ke mana pun. */
+/** Data disimpan hanya di perangkat ini (lihat simpan.ts), tidak dikirim ke mana pun. */
 export function useData() {
   const [data, setData] = useState<Data>(muat);
   useEffect(() => {
-    localStorage.setItem(KUNCI, JSON.stringify(data));
+    tulis(KUNCI_DATA, JSON.stringify(data));
   }, [data]);
   return [data, setData] as const;
 }

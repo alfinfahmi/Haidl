@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import { siapkanPenyimpanan } from './simpan';
 
 // Terapkan tema sebelum tampilan pertama agar tidak berkedip.
 try {
@@ -14,10 +15,12 @@ try {
   /* abaikan */
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+siapkanPenyimpanan().finally(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );
 
 // Aktifkan mode offline (PWA) hanya di web, bukan di dalam aplikasi Capacitor.

@@ -5,6 +5,8 @@ import { KalenderHijri, NAMA_BULAN, SETELAN_HIJRI_AWAL, kunciBulan, type SistemH
 import { KartuJadwal, KartuQadha, SetelanLokasi } from './JadwalShalat';
 import { PANDUAN, PENAFIAN } from './panduan';
 import { LABEL_WAKTU, jadwalTanggal, jamDaerah, waktuFardhuPada, type Lokasi, type SetelanShalat } from './shalat/waktu';
+import { KartuKunci, LayarKunci } from './LayarKunci';
+import { useKunci } from './kunci';
 import { bacaCadangan, idBaru, TEMA, useData, type Data, type ModeTampilan } from './store';
 
 type Tab = 'beranda' | 'kalender' | 'riwayat' | 'panduan' | 'pengaturan';
@@ -54,6 +56,7 @@ function awalHari(t: number) {
 
 export default function App() {
   const [data, setData] = useData();
+  const kunci = useKunci();
   const [tab, setTab] = useState<Tab>('beranda');
   const [sekarang, setSekarang] = useState(Date.now());
   const [form, setForm] = useState<{ jenis: JenisCatatan; t: number; lama?: Catatan } | null>(null);
@@ -83,6 +86,8 @@ export default function App() {
     setData((d) => ({ ...d, catatan: d.catatan.map((x) => (x.id === c.id ? c : x)).sort((a, b) => a.t - b.t) }));
   const ubah = (c: Catatan) => setForm({ jenis: c.jenis, t: c.t, lama: c });
 
+  if (kunci.terkunci && kunci.setelan) return <LayarKunci setelan={kunci.setelan} buka={kunci.buka} />;
+
   return (
     <div className="app">
       <header className="atas">
@@ -104,7 +109,7 @@ export default function App() {
         )}
         {tab === 'riwayat' && <Riwayat catatan={data.catatan} rentang={hasil.rentang} hapus={hapus} ubah={ubah} />}
         {tab === 'panduan' && <Panduan />}
-        {tab === 'pengaturan' && <Pengaturan data={data} setData={setData} kal={kal} sekarang={sekarang} />}
+        {tab === 'pengaturan' && <Pengaturan data={data} setData={setData} kal={kal} sekarang={sekarang} kunci={kunci} />}
       </main>
       <nav className="bawah">
         {(
@@ -499,11 +504,12 @@ function Panduan() {
   );
 }
 
-function Pengaturan({ data, setData, kal, sekarang }: {
+function Pengaturan({ data, setData, kal, sekarang, kunci }: {
   data: Data;
   setData: ReturnType<typeof useData>[1];
   kal: KalenderHijri;
   sekarang: number;
+  kunci: ReturnType<typeof useKunci>;
 }) {
   const p = data.profil;
   const ubah = (q: Partial<typeof p>) => setData((d) => ({ ...d, profil: { ...d.profil, ...q } }));
@@ -579,6 +585,7 @@ function Pengaturan({ data, setData, kal, sekarang }: {
           Saya lupa kebiasaan haid saya (mutahayyirah)
         </label>
       </div>
+      <KartuKunci setelan={kunci.setelan} simpan={kunci.simpan} />
       <div className="kartu">
         <h3>Data</h3>
         <p className="redup kecil">Semua catatan hanya tersimpan di perangkat ini.</p>
