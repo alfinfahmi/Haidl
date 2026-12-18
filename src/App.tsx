@@ -5,6 +5,7 @@ import { KalenderHijri, SETELAN_HIJRI_AWAL } from './hijri';
 import { LayarKunci } from './LayarKunci';
 import { useKunci } from './kunci';
 import { rencanaPengingat, useSinkronPengingat } from './pengingat';
+import { lokasiDariGps } from './JadwalShalat';
 import { idBaru, TEMA, useData } from './store';
 import { fmtTglPendek } from './ui';
 import { Beranda } from './layar/Beranda';
@@ -47,6 +48,16 @@ export default function App() {
   const ganti = (c: Catatan) =>
     setData((d) => ({ ...d, catatan: d.catatan.map((x) => (x.id === c.id ? c : x)).sort((a, b) => a.t - b.t) }));
   const ubah = (c: Catatan) => setForm({ jenis: c.jenis, t: c.t, lama: c });
+
+  // Lokasi bawaan: otomatis dari GPS setiap aplikasi dibuka (kecuali dipilih sendiri dari daftar kecamatan).
+  const terkunci = kunci.terkunci && !!kunci.setelan;
+  useEffect(() => {
+    if (terkunci || data.lokasiManual) return;
+    lokasiDariGps()
+      .then((l) => setData((d) => (d.lokasiManual ? d : { ...d, lokasi: l })))
+      .catch(() => { /* tetap pakai lokasi terakhir; bisa dipilih manual di Atur */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terkunci, data.lokasiManual]);
 
   const rencana = useMemo(
     () => rencanaPengingat({ catatan: data.catatan, hasil, sekarang, cekDarah: data.cekDarah, lokasi: data.lokasi, shalat: data.shalat }),

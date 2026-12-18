@@ -21,6 +21,8 @@ export interface Data {
   cekDarah?: number;
   /** Lokasi untuk jadwal shalat. */
   lokasi?: Lokasi;
+  /** true bila lokasi dipilih sendiri dari daftar kecamatan; bawaan: otomatis dari GPS. */
+  lokasiManual?: boolean;
   shalat?: SetelanShalat;
   /** Qadha shalat yang sudah dikerjakan: kunci `${waktu}-${shalat}`. */
   qadhaSelesai?: string[];
